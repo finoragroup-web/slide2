@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Slide Builder</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,600;0,700;0,800;1,300&family=Montserrat:wght@300;400;600;700;800&family=Playfair+Display:wght@400;700;800&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ui-bg: #0c1120;
+  --ui-surface: #151d30;
+  --ui-border: #1e2a42;
+  --ui-text: #c8d3e6;
+  --ui-muted: #5a6a85;
+  --ui-accent: #38bdf8;
+  --ui-accent2: #818cf8;
+  --ui-danger: #ef4444;
+  --ui-success: #22c55e;
+  --panel-bg: #fafbfd;
+  --panel-surface: #ffffff;
+  --panel-border: #e2e8f0;
+  --panel-text: #334155;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', 'Poppins', sans-serif; background: var(--ui-bg); color: var(--ui-text); overflow: hidden; height: 100vh; }
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--ui-border); border-radius: 3px; }
+
+/* LAYOUT */
+#app { display: flex; flex-direction: column; height: 100vh; }
+#topbar { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; height: 52px; background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); flex-shrink: 0; }
+#workspace { display: flex; flex: 1; overflow: hidden; }
+#left-panel { width: 190px; flex-shrink: 0; background: var(--ui-bg); border-right: 1px solid var(--ui-border); display: flex; flex-direction: column; overflow: hidden; }
+#slide-list { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+#center { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; background: #080d18; }
+#right-panel { width: 280px; flex-shrink: 0; background: var(--panel-bg); border-left: 1px solid var(--panel-border); overflow-y: auto; }
+
+/* TOPBAR CONTROLS */
+.tb-logo { display: flex; align-items: center; gap: 10px; }
+.tb-logo-icon { width: 30px; height: 30px; border-radius: 8px; background: var(--ui-accent); display: flex; align-items: center; justify-content: center; }
+.tb-title { font-size: 13px; font-weight: 700; color: #fff; letter-spacing: 1px; }
+.tb-controls { display: flex; align-items: center; gap: 10px; }
+.tb-select { background: #1a2540; color: var(--ui-text); border: 1px solid var(--ui-border); border-radius: 8px; padding: 6px 12px; font-size: 12px; font-family: inherit; font-weight: 600; cursor: pointer; outline: none; }
+.tb-select:focus { border-color: var(--ui-accent); }
+.tb-select option { background: #1a2540; }
+.tb-btn { padding: 7px 18px; border-radius: 8px; border: none; font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer; transition: .15s; }
+.tb-btn-pdf { background: var(--ui-danger); color: #fff; }
+.tb-btn-pdf:hover { opacity: .85; }
+.tb-btn-pdf:disabled { opacity: .4; cursor: default; }
+.tb-btn-import { background: #818cf8; color: #fff; }
+.tb-btn-import:hover { opacity: .85; }
+textarea.rp-small-input { resize: none; font-family: inherit; }
+
+/* SLIDE THUMB */
+.slide-thumb { border-radius: 10px; padding: 6px; cursor: pointer; border: 2px solid transparent; transition: .15s; }
+.slide-thumb:hover { background: rgba(255,255,255,0.04); }
+.slide-thumb.active { border-color: var(--ui-accent); background: rgba(56,189,248,0.06); }
+.slide-thumb-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.slide-thumb-label { font-size: 10px; font-weight: 700; color: var(--ui-muted); }
+.slide-thumb.active .slide-thumb-label { color: var(--ui-accent); }
+.slide-thumb-preview { width: 100%; aspect-ratio: 960/680; border-radius: 4px; overflow: hidden; border: 1px solid var(--ui-border); position: relative; }
+.slide-thumb-inner { width: 960px; height: 680px; transform-origin: top left; }
+.slide-thumb-actions { display: flex; gap: 2px; margin-top: 4px; opacity: 0; transition: .15s; }
+.slide-thumb:hover .slide-thumb-actions { opacity: 1; }
+.thumb-act { background: none; border: none; color: var(--ui-muted); font-size: 11px; padding: 2px 5px; cursor: pointer; border-radius: 4px; font-family: inherit; }
+.thumb-act:hover { color: #fff; background: rgba(255,255,255,0.08); }
+.thumb-act.del:hover { color: var(--ui-danger); }
+
+/* ADD SLIDE */
+#add-area { padding: 10px; border-top: 1px solid var(--ui-border); position: relative; }
+#add-btn { width: 100%; padding: 8px; border: 2px dashed var(--ui-border); border-radius: 10px; background: none; color: var(--ui-accent); font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; transition: .15s; }
+#add-btn:hover { border-color: var(--ui-accent); }
+#add-menu { position: absolute; bottom: 100%; left: 10px; right: 10px; margin-bottom: 4px; background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: 10px; overflow: hidden; z-index: 50; display: none; box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
+#add-menu.open { display: block; }
+.add-opt { display: block; width: 100%; text-align: left; padding: 10px 14px; border: none; background: none; color: var(--ui-text); font-size: 12px; font-family: inherit; cursor: pointer; border-bottom: 1px solid var(--ui-border); }
+.add-opt:last-child { border-bottom: none; }
+.add-opt:hover { background: rgba(255,255,255,0.05); color: #fff; }
+
+/* PREVIEW */
+#preview-wrap { width: 960px; height: 680px; border-radius: 6px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.6); flex-shrink: 0; }
+
+/* RIGHT PANEL */
+.rp-section { padding: 16px; }
+.rp-divider { height: 1px; background: var(--panel-border); margin: 0; }
+.rp-label { display: block; font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: .8px; margin-bottom: 6px; }
+.rp-input { width: 100%; padding: 8px 12px; border: 1px solid var(--panel-border); border-radius: 8px; font-size: 13px; font-family: inherit; color: var(--panel-text); outline: none; transition: .15s; }
+.rp-input:focus { border-color: var(--ui-accent); box-shadow: 0 0 0 3px rgba(56,189,248,0.12); }
+.rp-textarea { resize: none; min-height: 60px; }
+.rp-field { margin-bottom: 10px; }
+.rp-card { background: #f1f5f9; border-radius: 10px; padding: 10px; border: 1px solid #e2e8f0; margin-bottom: 8px; }
+.rp-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.rp-card-num { font-size: 10px; font-weight: 700; color: #94a3b8; }
+.rp-card-del { background: none; border: none; color: #ef4444; font-size: 10px; cursor: pointer; font-family: inherit; padding: 2px 6px; border-radius: 4px; }
+.rp-card-del:hover { background: #fee2e2; }
+.rp-add-btn { width: 100%; padding: 8px; border: 2px dashed #cbd5e1; border-radius: 8px; background: none; color: #94a3b8; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: .15s; }
+.rp-add-btn:hover { border-color: var(--ui-accent); color: var(--ui-accent); }
+.rp-small-input { width: 100%; padding: 5px 8px; border: 1px solid var(--panel-border); border-radius: 6px; font-size: 12px; font-family: inherit; color: var(--panel-text); outline: none; }
+.rp-small-input:focus { border-color: var(--ui-accent); }
+.rp-mini-label { font-size: 10px; color: #94a3b8; margin-bottom: 3px; }
+
+/* ICON PICKER */
+.icon-btn { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--panel-border); border-radius: 8px; background: #fff; cursor: pointer; font-size: 11px; color: #64748b; font-family: inherit; width: 100%; }
+.icon-btn:hover { border-color: var(--ui-accent); }
+.icon-grid { position: absolute; z-index: 60; background: #fff; border: 1px solid var(--panel-border); border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.15); padding: 8px; display: grid; grid-template-columns: repeat(5,1fr); gap: 4px; width: 220px; }
+.icon-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 6px; cursor: pointer; border: none; background: none; }
+.icon-cell:hover { background: #eff6ff; }
+.icon-cell.sel { background: #dbeafe; outline: 2px solid var(--ui-accent); }
+.icon-cell-name { font-size: 7px; color: #94a3b8; }
+
+/* TOGGLE */
+.toggle { position: relative; width: 38px; height: 20px; border-radius: 10px; cursor: pointer; border: none; transition: .2s; }
+.toggle.on { background: var(--ui-accent); }
+.toggle.off { background: #cbd5e1; }
+.toggle-knob { position: absolute; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.2); transition: .2s; }
+.toggle.on .toggle-knob { left: 20px; }
+.toggle.off .toggle-knob { left: 2px; }
+
+/* PALETTE ROW */
+.pal-row { display: flex; gap: 6px; }
+.pal-swatch { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pal-color { width: 26px; height: 26px; border-radius: 6px; border: 1px solid #e2e8f0; }
+.pal-name { font-size: 8px; color: #94a3b8; }
+
+/* ANIMATIONS */
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.rp-section { animation: fadeIn .2s ease; }
+
+/* MODAL */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 100; }
+.modal-box { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); background: #fff; border-radius: 16px; box-shadow: 0 24px 80px rgba(0,0,0,0.35); z-index: 101; width: 640px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+.modal-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid #f1f5f9; }
+.modal-body { padding: 24px; }
+@keyframes modalIn { from { opacity: 0; transform: translate(-50%,-50%) scale(0.95); } to { opacity: 1; transform: translate(-50%,-50%) scale(1); } }
+#text-modal .modal-box { animation: modalIn .2s ease; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- TOP BAR -->
+  <div id="topbar">
+    <div class="tb-logo">
+      <div class="tb-logo-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
+          <rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+        </svg>
+      </div>
+      <span class="tb-title">SLIDE BUILDER</span>
+    </div>
+    <div class="tb-controls">
+      <button class="tb-btn" style="background:#22c55e;color:#fff;" onclick="openTextModal()">✍ Genera da testo</button>
+      <button class="tb-btn" style="background:#818cf8;color:#fff;" onclick="document.getElementById('pdf-import-input').click()">📄 Importa PDF</button>
+      <select id="sel-palette" class="tb-select"></select>
+      <select id="sel-font" class="tb-select"></select>
+      <button id="btn-pdf" class="tb-btn tb-btn-pdf" onclick="exportPDF()">⬇ PDF</button>
+    </div>
+  </div>
+
+  <!-- WORKSPACE -->
+  <div id="workspace">
+    <!-- LEFT -->
+    <div id="left-panel">
+      <div id="slide-list"></div>
+      <div id="add-area">
+        <button id="add-btn" onclick="toggleAddMenu()">+ Aggiungi Slide</button>
+        <div id="add-menu"></div>
+      </div>
+    </div>
+    <!-- CENTER -->
+    <div id="center">
+      <div id="preview-wrap"></div>
+    </div>
+    <!-- RIGHT -->
+    <div id="right-panel"></div>
+  </div>
+</div>
+
+<!-- TEXT GENERATION MODAL -->
+<div id="text-modal" style="display:none;">
+  <div class="modal-backdrop" onclick="closeTextModal()"></div>
+  <div class="modal-box">
+    <div class="modal-header">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:32px;height:32px;border-radius:8px;background:#22c55e;display:flex;align-items:center;justify-content:center;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
+            <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+          </svg>
+        </div>
+        <div>
+          <div style="font-size:16px;font-weight:700;color:#0f172a;">Genera da testo</div>
+          <div style="font-size:12px;color:#64748b;">Incolla il tuo contenuto e lascia fare al tool</div>
+        </div>
+      </div>
+      <button onclick="closeTextModal()" style="background:none;border:none;font-size:22px;color:#94a3b8;cursor:pointer;padding:4px 8px;border-radius:6px;">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div style="margin-bottom:16px;">
+        <label class="rp-label">Testo completo</label>
+        <div style="font-size:11px;color:#94a3b8;margin-bottom:8px;">Separa le sezioni con una riga vuota. La prima sezione diventa la copertina, l'ultima la chiusura. Righe che iniziano con <code style="background:#f1f5f9;padding:2px 5px;border-radius:3px;">-</code> diventano elenchi puntati. Righe con numeri/percentuali diventano statistiche.</div>
+        <textarea id="bulk-text" class="rp-input rp-textarea" rows="14" placeholder="Previdenza Complementare
+Pianificare oggi per vivere meglio domani
+
+Il problema: la pensione pubblica non basta più
+- Sistema da retributivo a contributivo
+- Tasso di sostituzione in calo
+- Riduzione del tenore di vita post-lavorativa
+
+La soluzione: previdenza complementare
+- Versamenti flessibili
+- Investimento professionale
+- Fiscalità agevolata
+
+Costruisci il tuo futuro oggi
+La previdenza complementare non è un prodotto, è un processo"></textarea>
+      </div>
+      <div style="display:flex;gap:16px;align-items:flex-end;margin-bottom:20px;">
+        <div style="flex:1;">
+          <label class="rp-label">Numero slide desiderato</label>
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;">Min 3 (copertina + contenuto + chiusura). Se il testo richiede più slide, il tool ne creerà di più.</div>
+          <input id="bulk-count" type="number" class="rp-input" value="5" min="3" max="20" style="width:100px;"/>
+        </div>
+        <div style="flex:1;">
+          <label class="rp-label">Copertina</label>
+          <select id="bulk-hero-style" class="rp-input" style="cursor:pointer;">
+            <option value="dark">Sfondo scuro</option>
+            <option value="light">Sfondo chiaro</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button onclick="closeTextModal()" class="tb-btn" style="background:#e2e8f0;color:#334155;">Annulla</button>
+        <button onclick="generateFromText()" class="tb-btn" style="background:#22c55e;color:#fff;padding:10px 28px;font-size:14px;">Genera slide</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden render for PDF -->
+<div id="pdf-render" style="position:fixed;left:-9999px;top:0;width:960px;"></div>
+
+<input type="file" id="pdf-import-input" accept=".pdf" style="display:none;" onchange="handlePDFImport(this)"/>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+/* ═══════════════════════════════════════
+   DATA
+   ═══════════════════════════════════════ */
+const PALETTES = {
+  Slate:    { primary:'#1e293b', a1:'#38bdf8', a2:'#818cf8', a3:'#34d399', bg:'#f8fafc' },
+  Classico: { primary:'#1a3a6b', a1:'#4a8c84', a2:'#c4824a', a3:'#5a7a3a', bg:'#f5f3ee' },
+  Burgundy: { primary:'#4c1130', a1:'#be185d', a2:'#d97706', a3:'#059669', bg:'#fdf4f7' },
+  Forest:   { primary:'#14432a', a1:'#16a34a', a2:'#ca8a04', a3:'#0284c7', bg:'#f0fdf4' },
+  Indigo:   { primary:'#312e81', a1:'#6366f1', a2:'#f59e0b', a3:'#10b981', bg:'#eef2ff' },
+  Dark:     { primary:'#111827', a1:'#6b7280', a2:'#ef4444', a3:'#3b82f6', bg:'#f9fafb' },
+};
+const FONTS = ['Poppins','Montserrat','DM Sans','Playfair Display'];
+const SLIDE_TYPES = [
+  {id:'hero',label:'Copertina'},{id:'three-columns',label:'3 Colonne'},{id:'stats',label:'Statistiche'},
+  {id:'bar-chart',label:'Grafico Barre'},{id:'list-icons',label:'Lista Icone'},{id:'two-panel',label:'Due Pannelli'},
+  {id:'process',label:'Processo'},{id:'timeline',label:'Timeline'},{id:'closing',label:'Chiusura'},
+  {id:'imported',label:'📄 Importata'},
+];
+const ICONS = {
+  chart:'<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/>',
+  target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  idea:'<line x1="9" y1="18" x2="15" y2="18"/><line x1="10" y1="22" x2="14" y2="22"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/>',
+  growth:'<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',
+  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  globe:'<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  finance:'<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  success:'<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+  time:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  data:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>',
+  check:'<polyline points="20 6 9 17 4 12"/>',
+  star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  lock:'<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+};
+const ICON_NAMES = Object.keys(ICONS);
+
+/* ═══════════════════════════════════════
+   STATE
+   ═══════════════════════════════════════ */
+let state = {
+  slides: [
+    { id:'s1', type:'hero', content:{ title:'Titolo Presentazione', subtitle:'Sottotitolo descrittivo', chips:'Tag 1, Tag 2, Tag 3', lightHero:false }},
+    { id:'s2', type:'three-columns', content:{ title:'Titolo Sezione', subtitle:'Sottotitolo', cards:[
+      {icon:'finance',title:'Card 1',text:'Descrizione della prima card'},
+      {icon:'growth',title:'Card 2',text:'Descrizione della seconda card'},
+      {icon:'shield',title:'Card 3',text:'Descrizione della terza card'},
+    ]}},
+    { id:'s3', type:'closing', content:{ message:'Grazie per l\'attenzione', tagline:'Insieme verso il futuro', author:'Nome Autore' }},
+  ],
+  cur: 0,
+  pal: 'Slate',
+  font: 'Poppins',
+  showFooter: false,
+  consultantName: '',
+  customPal: { primary:'#1e293b', a1:'#38bdf8', a2:'#818cf8', a3:'#34d399', bg:'#f8fafc' },
+};
+let openIconPicker = null; // track open picker
+
+function P() { return state.pal==='Personalizzata' ? state.customPal : PALETTES[state.pal]; }
+function curSlide() { return state.slides[state.cur] || state.slides[0]; }
+function todayIT() { return new Date().toLocaleDateString('it-IT',{day:'2-digit',month:'long',year:'numeric'}); }
+function footerCfg() { return { show:state.showFooter, name:state.consultantName, date:todayIT() }; }
+function uid() { return 's'+Date.now()+Math.random().toString(36).slice(2,6); }
+
+/* ═══════════════════════════════════════
+   DEFAULT CONTENT
+   ═══════════════════════════════════════ */
+function defaultContent(type) {
+  switch(type) {
+    case 'hero': return { title:'Titolo Presentazione', subtitle:'Sottotitolo descrittivo', chips:'Tag 1, Tag 2, Tag 3', lightHero:false };
+    case 'three-columns': return { title:'Titolo Sezione', subtitle:'Sottotitolo', cards:[
+      {icon:'finance',title:'Card 1',text:'Descrizione prima card'},
+      {icon:'growth',title:'Card 2',text:'Descrizione seconda card'},
+      {icon:'shield',title:'Card 3',text:'Descrizione terza card'},
+    ]};
+    case 'stats': return { title:'I Numeri Chiave', subtitle:'Dati aggiornati', items:[
+      {value:'85%',label:'Metrica principale',sub:'rispetto al 2024'},
+      {value:'1.2M',label:'Seconda metrica',sub:'in crescita'},
+      {value:'+34%',label:'Terza metrica',sub:'anno su anno'},
+    ]};
+    case 'bar-chart': return { title:'Analisi Dati', subtitle:'Distribuzione percentuale', bars:[
+      {label:'Categoria A',value:85},{label:'Categoria B',value:62},{label:'Categoria C',value:45},{label:'Categoria D',value:30},
+    ]};
+    case 'list-icons': return { title:'Punti Chiave', rows:[
+      {icon:'target',title:'Primo punto',text:'Descrizione del primo punto'},
+      {icon:'chart',title:'Secondo punto',text:'Descrizione del secondo punto'},
+      {icon:'gear',title:'Terzo punto',text:'Descrizione del terzo punto'},
+      {icon:'success',title:'Quarto punto',text:'Descrizione del quarto punto'},
+    ]};
+    case 'two-panel': return { title:'Titolo Sezione', points:['Primo punto elenco','Secondo punto elenco','Terzo punto elenco'], cards:[
+      {icon:'chart',title:'Card 1',text:'Descrizione prima card'},
+      {icon:'growth',title:'Card 2',text:'Descrizione seconda card'},
+      {icon:'shield',title:'Card 3',text:'Descrizione terza card'},
+    ]};
+    case 'process': return { title:'Il Nostro Processo', subtitle:'Passo dopo passo', steps:[
+      {num:'01',title:'Analisi',text:'Fase iniziale di analisi'},
+      {num:'02',title:'Strategia',text:'Definizione della strategia'},
+      {num:'03',title:'Esecuzione',text:'Implementazione del piano'},
+      {num:'04',title:'Risultati',text:'Monitoraggio dei risultati'},
+    ]};
+    case 'timeline': return { title:'Le Fasi del Progetto', nodes:[
+      {phase:'FASE 1',title:'Avvio',text:'Definizione obiettivi iniziali'},
+      {phase:'FASE 2',title:'Sviluppo',text:'Implementazione delle soluzioni'},
+      {phase:'FASE 3',title:'Lancio',text:'Rilascio e monitoraggio'},
+    ]};
+    case 'closing': return { message:'Grazie per l\'attenzione', tagline:'Insieme verso il futuro', author:'Nome Autore' };
+    case 'imported': return { imgData:'', pageNum:1, overlays:[] };
+    default: return {};
+  }
+}
+
+/* ═══════════════════════════════════════
+   SVG ICON HELPER
+   ═══════════════════════════════════════ */
+function iconSVG(name,sz,col) {
+  return `<div style="width:${sz}px;height:${sz}px;background:${col};border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:55%;height:55%;">${ICONS[name]||ICONS.star}</svg></div>`;
+}
+function iconPreviewSVG(name,sz,stroke) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="${stroke||'#334155'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:${sz}px;height:${sz}px;">${ICONS[name]||ICONS.star}</svg>`;
+}
+
+/* ═══════════════════════════════════════
+   SLIDE RENDERERS
+   ═══════════════════════════════════════ */
+function renderSlide(slide, p, font, footer) {
+  const raw = renderSlideInner(slide, p, font);
+  if (footer && footer.show && footer.name) {
+    const isDark = ['hero','stats','process'].includes(slide.type) && !(slide.type==='hero' && slide.content.lightHero);
+    const isCl = slide.type==='closing';
+    const nc = isDark?'rgba(255,255,255,0.55)':isCl?'rgba(255,255,255,0.45)':'rgba(0,0,0,0.38)';
+    const dc = isDark?'rgba(255,255,255,0.35)':isCl?'rgba(255,255,255,0.3)':'rgba(0,0,0,0.24)';
+    const bc = isDark||isCl?'rgba(255,255,255,0.25)':p.a1+'55';
+    const el = `<div style="position:absolute;bottom:14px;right:24px;display:flex;align-items:center;gap:8px;z-index:10;font-family:'${font}',sans-serif;">
+      <div style="width:3px;height:20px;background:${bc};border-radius:2px;"></div>
+      <div style="text-align:right;">
+        <div style="font-size:10px;font-weight:600;color:${nc};letter-spacing:.3px;line-height:1.35;">${footer.name}</div>
+        <div style="font-size:9px;font-weight:400;color:${dc};letter-spacing:.2px;line-height:1.35;">${footer.date}</div>
+      </div></div>`;
+    const idx = raw.lastIndexOf('</div>');
+    return raw.slice(0,idx)+el+raw.slice(idx);
+  }
+  return raw;
+}
+
+function renderSlideInner(slide, p, font) {
+  const f=`font-family:'${font}',sans-serif;`;
+  const c=slide.content;
+  switch(slide.type) {
+
+    case 'hero': {
+      const light = !!c.lightHero;
+      const heroBg = light ? (p.bg||'#ffffff') : p.primary;
+      const heroTitle = light ? p.primary : '#fff';
+      const heroSub = light ? p.a1 : p.a1;
+      const circleCol = light ? p.primary : '#fff';
+      const chipBg = light ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.1)';
+      const chipBorder = light ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.18)';
+      const chipText = light ? p.primary : '#fff';
+      const chips=(c.chips||'').split(',').filter(s=>s.trim()).map(s=>`<span style="padding:8px 20px;border-radius:22px;font-size:13px;font-weight:600;background:${chipBg};color:${chipText};border:1px solid ${chipBorder};white-space:nowrap;">${s.trim()}</span>`).join('');
+      return `<div style="background:${heroBg};width:960px;height:680px;position:relative;overflow:hidden;${f}">
+        <div style="position:absolute;top:-80px;right:-80px;width:320px;height:320px;border-radius:50%;background:${circleCol};opacity:0.05;"></div>
+        <div style="position:absolute;top:50px;right:50px;width:140px;height:140px;border-radius:50%;background:${circleCol};opacity:0.04;"></div>
+        <div style="position:absolute;bottom:0;left:0;right:0;height:6px;background:${p.a1};"></div>
+        <div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 80px;overflow:hidden;">
+          <div style="width:55px;height:4px;background:${p.a1};border-radius:2px;margin-bottom:28px;"></div>
+          <div style="font-size:54px;font-weight:800;color:${heroTitle};line-height:1.18;margin-bottom:18px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${c.title||''}</div>
+          <div style="font-size:21px;font-weight:300;font-style:italic;color:${heroSub};line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin-bottom:36px;">${c.subtitle||''}</div>
+          <div style="display:flex;gap:12px;flex-wrap:nowrap;overflow:hidden;">${chips}</div>
+        </div></div>`;
+    }
+
+    case 'three-columns': {
+      const cards=(c.cards||[]).map(cd=>`<div style="background:#fff;border-radius:10px;padding:28px 22px;box-shadow:0 4px 16px rgba(0,0,0,0.08);overflow:hidden;display:flex;flex-direction:column;gap:14px;">
+        <div style="width:36px;height:4px;background:${p.a1};border-radius:2px;flex-shrink:0;"></div>
+        ${iconSVG(cd.icon,52,p.a1)}
+        <div style="font-size:17px;font-weight:700;color:${p.primary};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0;">${cd.title||''}</div>
+        <div style="font-size:14px;color:#555;line-height:1.55;overflow:hidden;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;">${cd.text||''}</div>
+      </div>`).join('');
+      return `<div style="background:${p.bg};width:960px;height:680px;position:relative;overflow:hidden;${f}">
+        <div style="position:absolute;top:44px;left:50px;right:50px;overflow:hidden;">
+          <div style="width:45px;height:4px;background:${p.a1};border-radius:2px;margin-bottom:10px;"></div>
+          <div style="font-size:30px;font-weight:800;color:${p.primary};line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.title||''}</div>
+          <div style="font-size:15px;color:${p.a1};font-style:italic;margin-top:6px;">${c.subtitle||''}</div>
+        </div>
+        <div style="position:absolute;bottom:44px;left:50px;right:50px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;height:420px;">${cards}</div>
+        <div style="position:absolute;bottom:0;left:0;right:0;height:5px;background:${p.a1};"></div></div>`;
+    }
+
+    case 'stats': {
+      const items=(c.items||[]).map(it=>`<div style="background:rgba(255,255,255,0.1);border-radius:12px;padding:28px 22px;border:1px solid rgba(255,255,255,0.15);text-align:center;display:flex;flex-direction:column;justify-content:center;overflow:hidden;">
+        <div style="font-size:48px;font-weight:800;color:${p.a1};line-height:1;margin-bottom:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.value||''}</div>
+        <div style="font-size:14px;font-weight:600;color:rgba(255,255,255,0.85);margin-bottom:8px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${it.label||''}</div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.45);font-style:italic;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${it.sub||''}</div>
+      </div>`).join('');
+      return `<div style="background:${p.primary};width:960px;height:680px;position:relative;overflow:hidden;${f}">
+        <div style="position:absolute;inset:0;padding:50px 60px;display:flex;flex-direction:column;overflow:hidden;">
+          <div style="width:45px;height:4px;background:${p.a1};border-radius:2px;margin-bottom:12px;flex-shrink:0;"></div>
+          <div style="font-size:32px;font-weight:800;color:#fff;margin-bottom:8px;flex-shrink:0;">${c.title||''}</div>
+          <div style="font-size:15px;color:rgba(255,255,255,0.55);font-style:italic;margin-bottom:36px;flex-shrink:0;">${c.subtitle||''}</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;flex:1;min-height:0;">${items}</div>
+        </div></div>`;
+    }
+
+    case 'bar-chart': {
+      const bars=c.bars||[];const mx=Math.max(...bars.map(b=>b.value||0),1);
+      const bH=40,gap=16,sY=20;const svgH=bars.length*(bH+gap);
+      const cols=[p.a1,p.a2,p.a3,p.primary,p.a1];
+      const bSVG=bars.map((b,i)=>{const y=sY+i*(bH+gap);const w=((b.value||0)/mx)*540;
+        return `<text x="195" y="${y+bH/2+5}" text-anchor="end" font-size="14" font-weight="600" fill="#444" font-family="${state.font},sans-serif">${b.label||''}</text>
+          <rect x="210" y="${y}" width="560" height="${bH}" rx="5" fill="#e5e7eb"/>
+          <rect x="210" y="${y}" width="${w}" height="${bH}" rx="5" fill="${cols[i%5]}"/>
+          <text x="${215+w}" y="${y+bH/2+5}" font-size="14" font-weight="800" fill="${cols[i%5]}" font-family="${state.font},sans-serif">${b.value||0}%</text>`;
+      }).join('');
+      return `<div style="background:${p.bg};width:960px;height:680px;position:relative;overflow:hidden;${f}">
+        <div style="position:absolute;top:44px;left:50px;right:50px;height:90px;overflow:hidden;">
+          <div style="width:45px;height:4px;background:${p.a1};border-radius:2px;margin-bottom:10px;"></div>
+          <div style="font-size:28px;font-weight:800;color:${p.primary};">${c.title||''}</div>
+          <div style="font-size:14px;color:${p.a1};font-style:italic;">${c.subtitle||''}</div>
+        </div>
+        <div style="position:absolute;top:150px;left:50px;right:50px;bottom:40px;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+          <svg width="860" height="${svgH+40}" viewBox="0 0 860 ${svgH+40}" xmlns="http://www.w3.org/2000/svg">${bSVG}</svg>
+        </div>
+        <div style="position:absolute;bottom:0;left:0;right:0;height:5px;background:${p.a1};"></div></div>`;
+    }
+
+    case 'list-icons': {
+      const cols=[p.a1,p.a2,p.a3,p.primary];
+      const rows=(c.rows||[]).map((r,i)=>`<div style="background:#fff;border-radius:10px;padding:0 20px;box-shadow:0 2px 10px rgba(0,0,0,0.06);flex:1;display:flex;align-items:center;gap:18px;overflow:hidden;min-height:0;">
+        <div style="width:4px;height:100%;background:${cols[i%4]};border-radius:2px;flex-shrink:0;align-self:stretch;"></div>
+        ${iconSVG(r.icon,48,cols[i%4])}
+        <div style="overflow:hidden;min-width:0;">
+          <div style="font-size:16px;font-weight:700;color:${p.primary};margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.title||''}</div>
+          <div style="font-size:14px;color:#555;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${r.text||''}</div>
+        </div></div>`).join('');
+      return `<div style="background:${p.bg};width:960px;height:680px;position:relative;overflow:hidden;${f}">
+        <div style="position:absolute;top:42px;left:50px;right:50px;height:80px;overflow:hidden;">
+          <div style="width:45px;height:4px;background:${p.a1};border-radius:2px;margin-bottom:10px;"></div>
+          <div style="font-size:28px;font-weight:800;color:${p.primary};">${c.title||''}</div>
+        </div>
+        <div style="position:absolute;top:140px;left:50px;right:50px;bottom:36px;display:flex;flex-direction:column;gap:12px;overflow:hidden;">${rows}</div>
+        <div style="position:absolute;bottom:0;left:0;right:0;height:5px;background:${p.a1};"></div></div>`;
+    }
+
+    case 'two-panel': {
+      const pts=(c.points||[]).map(pt=>`<div style="display:flex;align-items:flex-start;gap:10px;overflow:hidden;">
+        <div style="width:8px;height:8px;border-radius:50%;background:${p.a1};flex-shrink:0;margin-top:6px;"></div>
+        <div style="font-size:14px;color:rgba(255,255,255,0.82);line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${pt}</div>
+      </div>`).join('');
+      const cols=[p.a1,p.a2,p.a3];
+      const cards=(c.cards||[]).map((cd,i)=>`<div style="background:#fff;border-radius:10px;padding:22px;box-shadow:0 3px 12px rgba(0,0,0,0.07);flex:1;min-height:0;display:flex;align-items:center;gap:16px;overflow:hidden;">
+        ${iconSVG(cd.icon,52,cols[i%3])}
+        <div style="overflow:hidden;min-width:0;">
+          <div style="font-size:15px;font-weight:700;color:${p.primary};margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${cd.title||''}</div>
+          <div style="font-size:13px;color:#666;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;">${cd.text||''}</div>
+        </div></div>`).join('');
+      return `<div style="width:960px;height:680px;position:relative;overflow:hidden;display:flex;${f}">
+        <div style="width:380px;flex-shrink:0;background:${p.primary};display:flex;flex-direction:column;justify-content:center;padding:55px 44px;overflow:hidden;">
+          <div style="width:45px;height:4px;background:${p.a1};border-radius:2px;margin-bottom:18px;flex-shrink:0;"></div>
+          <div style="font-size:28px;font-weight:800;color:#fff;line-height:1.25;margin-bottom:28px;flex-shrink:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;">${c.title||''}</div>
+          <div style="display:flex;flex-direction:column;gap:16px;overflow:hidden;min-height:0;">${pts}</div>
+        </div>
+        <div style="flex:1;background:${p.bg};display:flex;flex-direction:column;justify-content:space-around;padding:36px 40px;gap:14px;overflow:hidden;">${cards}</div></div>`;
+    }
+
+    case 'process': {
+      const cols=[p.a1,p.a2,p.a3,p.primary];
+      const steps=(c.steps||[]).map((s,i)=>{
+        const arrow=i<(c.steps||[]).length-1?`<div style="display:flex;align-items:center;color:rgba(255,255,255,0.3);font-size:22px;flex-shrink:0;">→</div>`:'';
+        return `<div style="flex:1;background:rgba(255,255,255,0.1);border-radius:12px;padding:22px 18px;border:1px solid rgba(255,255,255,0.15);display:flex;flex-direction:column;overflow:hidden;">
+          <div style="font-size:38px;font-weight:800;color:${cols[i%4]};line-height:1;margin-bottom:10px;flex-shrink:0;">${s.num||''}</div>
+          <div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:10px;flex-shrink:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${s.title||''}</div>
+          <div style="font-size:13px;color:rgba(255,255,255,0.72);line-height:1.55;flex:1;min-height:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;">${s.text||''}</div>
+        </div>${arrow}`;
+      }).join('');
+      return `<div style="background:${p.primary};width:960px;height:680px;position:relative;overflow:hidden;${f}">
+        <div style="position:absolute;inset:0;padding:48px 50px;display:flex;flex-direction:column;overflow:hidden;">
+          <div style="width:45px;height:4px;background:${p.a1};border-radius:2px;margin-bottom:12px;flex-shrink:0;"></div>
+          <div style="font-size:30px;font-weight:800;color:#fff;margin-bottom:6px;flex-shrink:0;">${c.title||''}</div>
+          <div style="font-size:14px;color:rgba(255,255,255,0.55);font-style:italic;margin-bottom:28px;flex-shrink:0;">${c.subtitle||''}</div>
+          <div style="flex:1;min-height:0;display:flex;gap:14px;align-items:stretch;">${steps}</div>
+        </div></div>`;
+    }
+
+    case 'timeline': {
+      const nodes=c.nodes||[];const cols=[p.a1,p.a2,p.a3,p.primary];
+      const pos=nodes.length===2?[25,75]:nodes.length===3?[15,48,81]:[10,36,62,88];
+      const nd=nodes.map((n,i)=>`<div style="position:absolute;left:${pos[i]}%;top:260px;display:flex;flex-direction:column;align-items:center;width:200px;margin-left:-100px;">
+        <div style="background:${cols[i%4]};color:#fff;font-size:11px;font-weight:700;padding:4px 12px;border-radius:20px;margin-bottom:10px;white-space:nowrap;">${n.phase||''}</div>
+        <div style="width:20px;height:20px;border-radius:50%;background:${cols[i%4]};border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.15);z-index:2;margin-bottom:14px;flex-shrink:0;"></div>
+        <div style="font-size:15px;font-weight:700;color:${p.primary};text-align:center;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;">${n.title||''}</div>
+        <div style="font-size:13px;color:#666;text-align:center;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;max-width:180px;">${n.text||''}</div>
+      </div>`).join('');
+      return `<div style="background:${p.bg};width:960px;height:680px;position:relative;overflow:hidden;${f}">
+        <div style="position:absolute;top:44px;left:50px;right:50px;height:80px;overflow:hidden;">
+          <div style="width:45px;height:4px;background:${p.a1};border-radius:2px;margin-bottom:10px;"></div>
+          <div style="font-size:28px;font-weight:800;color:${p.primary};">${c.title||''}</div>
+        </div>
+        <div style="position:absolute;top:320px;left:80px;right:80px;height:4px;background:linear-gradient(90deg,${p.a1},${p.a2},${p.a3});border-radius:2px;"></div>
+        ${nd}
+        <div style="position:absolute;bottom:0;left:0;right:0;height:5px;background:${p.a1};"></div></div>`;
+    }
+
+    case 'closing':
+      return `<div style="background:${p.a1};width:960px;height:680px;position:relative;overflow:hidden;${f}">
+        <div style="position:absolute;top:-90px;left:-90px;width:340px;height:340px;border-radius:50%;background:rgba(255,255,255,0.1);"></div>
+        <div style="position:absolute;bottom:-70px;right:-70px;width:300px;height:300px;border-radius:50%;background:rgba(255,255,255,0.07);"></div>
+        <div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:70px 100px;overflow:hidden;">
+          <div style="width:55px;height:4px;background:rgba(255,255,255,0.5);border-radius:2px;margin-bottom:30px;"></div>
+          <div style="font-size:46px;font-weight:800;color:#fff;line-height:1.25;margin-bottom:20px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-width:720px;">${c.message||''}</div>
+          <div style="font-size:18px;color:rgba(255,255,255,0.75);font-style:italic;font-weight:300;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-width:640px;margin-bottom:30px;">${c.tagline||''}</div>
+          <div style="width:55px;height:4px;background:rgba(255,255,255,0.5);border-radius:2px;"></div>
+          <div style="position:absolute;bottom:30px;font-size:13px;color:rgba(255,255,255,0.45);">${c.author||''}</div>
+        </div></div>`;
+
+    case 'imported': {
+      const overlays = (c.overlays||[]).map(ov => {
+        const posStyles = {
+          'top-left':'top:30px;left:40px;','top-center':'top:30px;left:50%;transform:translateX(-50%);','top-right':'top:30px;right:40px;',
+          'center':'top:50%;left:50%;transform:translate(-50%,-50%);',
+          'bottom-left':'bottom:30px;left:40px;','bottom-center':'bottom:30px;left:50%;transform:translateX(-50%);','bottom-right':'bottom:30px;right:40px;',
+        };
+        const ps = posStyles[ov.position||'bottom-right']||posStyles['bottom-right'];
+        const bg = ov.bgColor||'rgba(0,0,0,0.6)';
+        const tc = ov.textColor||'#ffffff';
+        const fs = ov.fontSize||16;
+        return `<div style="position:absolute;${ps}padding:${ov.text?'10px 18px':'0'};background:${bg};border-radius:8px;z-index:5;max-width:500px;overflow:hidden;">
+          <div style="font-size:${fs}px;font-weight:${ov.bold?'700':'400'};color:${tc};line-height:1.45;white-space:pre-wrap;font-style:${ov.italic?'italic':'normal'};">${ov.text||''}</div>
+        </div>`;
+      }).join('');
+      if(!c.imgData) {
+        return `<div style="width:960px;height:680px;position:relative;overflow:hidden;background:#e5e7eb;display:flex;align-items:center;justify-content:center;${f}">
+          <div style="text-align:center;color:#94a3b8;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5" style="width:48px;height:48px;margin:0 auto 12px;">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+            <div style="font-size:14px;font-weight:600;">Slide importata</div>
+            <div style="font-size:12px;margin-top:4px;">Nessuna immagine caricata</div>
+          </div>
+          ${overlays}
+        </div>`;
+      }
+      return `<div style="width:960px;height:680px;position:relative;overflow:hidden;${f}">
+        <img src="${c.imgData}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;"/>
+        ${overlays}
+      </div>`;
+    }
+
+    default: return '<div style="width:960px;height:680px;background:#eee;"></div>';
+  }
+}
+
+/* ═══════════════════════════════════════
+   RENDER ENGINE
+   ═══════════════════════════════════════ */
+function render() {
+  const p=P(); const ft=footerCfg();
+  // --- Slide list ---
+  const list=document.getElementById('slide-list');
+  list.innerHTML = state.slides.map((s,i)=>{
+    const lbl = SLIDE_TYPES.find(t=>t.id===s.type)?.label||s.type;
+    const sc = 170/960;
+    return `<div class="slide-thumb ${i===state.cur?'active':''}" onclick="setCur(${i})">
+      <div class="slide-thumb-header"><span class="slide-thumb-label">${i+1}. ${lbl}</span></div>
+      <div class="slide-thumb-preview"><div class="slide-thumb-inner" style="transform:scale(${sc.toFixed(4)})">${renderSlide(s,p,state.font,ft)}</div></div>
+      <div class="slide-thumb-actions">
+        <button class="thumb-act" onclick="event.stopPropagation();moveSlide(${i},-1)" title="Su">↑</button>
+        <button class="thumb-act" onclick="event.stopPropagation();moveSlide(${i},1)" title="Giù">↓</button>
+        <button class="thumb-act" onclick="event.stopPropagation();dupSlide(${i})" title="Duplica">⧉</button>
+        <span style="flex:1"></span>
+        <button class="thumb-act del" onclick="event.stopPropagation();removeSlide(${i})" title="Elimina">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  // --- Center preview ---
+  document.getElementById('preview-wrap').innerHTML = renderSlide(curSlide(),p,state.font,ft);
+
+  // --- Right panel ---
+  renderRightPanel();
+}
+
+/* ═══════════════════════════════════════
+   RIGHT PANEL BUILDER
+   ═══════════════════════════════════════ */
+function renderRightPanel() {
+  const s=curSlide(); const c=s.content; const p=P();
+  let h = '';
+
+  // Slide type selector
+  h += `<div class="rp-section">
+    <div class="rp-field"><label class="rp-label">Tipo Slide</label>
+    <select class="rp-input" onchange="changeSlideType(this.value)" style="cursor:pointer;">
+      ${SLIDE_TYPES.map(t=>`<option value="${t.id}" ${s.type===t.id?'selected':''}>${t.label}</option>`).join('')}
+    </select></div></div><div class="rp-divider"></div>`;
+
+  // Dynamic fields
+  h += '<div class="rp-section">';
+  switch(s.type) {
+    case 'hero':
+      h += `<div class="rp-field" style="display:flex;align-items:center;justify-content:space-between;">
+        <label class="rp-label" style="margin:0;">Sfondo chiaro</label>
+        <button class="toggle ${c.lightHero?'on':'off'}" onclick="updateContent('lightHero',${!c.lightHero});"><div class="toggle-knob"></div></button>
+      </div>`;
+      h += field('Titolo','title',c.title)+field('Sottotitolo','subtitle',c.subtitle)+field('Chip (virgola)','chips',c.chips);
+      break;
+    case 'three-columns':
+      h += field('Titolo','title',c.title)+field('Sottotitolo','subtitle',c.subtitle)+arraySection('cards',c.cards,['icon','title','text'],3);
+      break;
+    case 'stats':
+      h += field('Titolo','title',c.title)+field('Sottotitolo','subtitle',c.subtitle)+arraySection('items',c.items,['value','label','sub'],4);
+      break;
+    case 'bar-chart':
+      h += field('Titolo','title',c.title)+field('Sottotitolo','subtitle',c.subtitle)+arraySection('bars',c.bars,['label','value:number'],5);
+      break;
+    case 'list-icons':
+      h += field('Titolo','title',c.title)+arraySection('rows',c.rows,['icon','title','text'],4);
+      break;
+    case 'two-panel':
+      h += field('Titolo','title',c.title)+pointsSection(c.points)+arraySection('cards',c.cards,['icon','title','text'],3);
+      break;
+    case 'process':
+      h += field('Titolo','title',c.title)+field('Sottotitolo','subtitle',c.subtitle)+arraySection('steps',c.steps,['num','title','text'],4);
+      break;
+    case 'timeline':
+      h += field('Titolo','title',c.title)+arraySection('nodes',c.nodes,['phase','title','text'],4);
+      break;
+    case 'closing':
+      h += field('Messaggio','message',c.message)+field('Tagline','tagline',c.tagline)+field('Autore','author',c.author);
+      break;
+    case 'imported':
+      h += `<div style="background:#f0f4ff;border-radius:10px;padding:12px;margin-bottom:12px;border:1px solid #dbeafe;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+          </svg>
+          <span style="font-size:12px;font-weight:700;color:#4338ca;">Slide Importata</span>
+        </div>
+        <span style="font-size:11px;color:#6366f1;">${c.imgData?'Pagina '+c.pageNum+' del PDF importato':'Nessun PDF caricato'}</span>
+      </div>`;
+      // Overlay editor
+      h += '<label class="rp-label" style="margin-bottom:8px;">Annotazioni sovrapposte</label>';
+      (c.overlays||[]).forEach((ov,idx)=>{
+        h += `<div class="rp-card">
+          <div class="rp-card-head"><span class="rp-card-num">Nota #${idx+1}</span>
+            <button class="rp-card-del" onclick="removeOverlay(${idx})">Rimuovi</button>
+          </div>
+          <div style="margin-bottom:6px;"><div class="rp-mini-label">Testo</div>
+            <textarea class="rp-small-input" rows="2" style="resize:none;" oninput="updateOverlay(${idx},'text',this.value)">${esc(ov.text||'')}</textarea>
+          </div>
+          <div style="margin-bottom:6px;"><div class="rp-mini-label">Posizione</div>
+            <select class="rp-small-input" onchange="updateOverlay(${idx},'position',this.value)" style="cursor:pointer;">
+              ${[['top-left','Alto sx'],['top-center','Alto centro'],['top-right','Alto dx'],['center','Centro'],['bottom-left','Basso sx'],['bottom-center','Basso centro'],['bottom-right','Basso dx']].map(([v,l])=>`<option value="${v}" ${ov.position===v?'selected':''}>${l}</option>`).join('')}
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+            <div><div class="rp-mini-label">Colore testo</div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input type="color" value="${ov.textColor||'#ffffff'}" onchange="updateOverlay(${idx},'textColor',this.value)" style="width:28px;height:24px;border:1px solid #ddd;border-radius:4px;cursor:pointer;padding:0;"/>
+                <span style="font-size:9px;color:#94a3b8;font-family:monospace;">${ov.textColor||'#ffffff'}</span>
+              </div>
+            </div>
+            <div><div class="rp-mini-label">Sfondo nota</div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input type="color" value="${ov.bgColor||'#000000'}" onchange="updateOverlay(${idx},'bgColor',this.value+'99')" style="width:28px;height:24px;border:1px solid #ddd;border-radius:4px;cursor:pointer;padding:0;"/>
+                <span style="font-size:9px;color:#94a3b8;">semi-trasp.</span>
+              </div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;">
+            <div><div class="rp-mini-label">Dim. font</div>
+              <input type="number" class="rp-small-input" value="${ov.fontSize||16}" min="10" max="48" onchange="updateOverlay(${idx},'fontSize',Number(this.value))"/>
+            </div>
+            <div style="text-align:center;"><div class="rp-mini-label">B</div>
+              <button style="width:28px;height:28px;border-radius:6px;border:1px solid ${ov.bold?'#6366f1':'#ddd'};background:${ov.bold?'#eef2ff':'#fff'};font-weight:900;font-size:13px;cursor:pointer;color:${ov.bold?'#4338ca':'#94a3b8'};" onclick="updateOverlay(${idx},'bold',${!ov.bold})">B</button>
+            </div>
+            <div style="text-align:center;"><div class="rp-mini-label">I</div>
+              <button style="width:28px;height:28px;border-radius:6px;border:1px solid ${ov.italic?'#6366f1':'#ddd'};background:${ov.italic?'#eef2ff':'#fff'};font-style:italic;font-size:13px;cursor:pointer;color:${ov.italic?'#4338ca':'#94a3b8'};" onclick="updateOverlay(${idx},'italic',${!ov.italic})">I</button>
+            </div>
+          </div>
+        </div>`;
+      });
+      if((c.overlays||[]).length<6) {
+        h += '<button class="rp-add-btn" onclick="addOverlay()">+ Aggiungi annotazione</button>';
+      }
+      break;
+  }
+  h += '</div><div class="rp-divider"></div>';
+
+  // Palette editor
+  const palNames = ['primary','a1','a2','a3','bg'];
+  const palLabels = {primary:'Primario',a1:'Accento 1',a2:'Accento 2',a3:'Accento 3',bg:'Sfondo'};
+  h += `<div class="rp-section"><label class="rp-label">Palette</label>
+    <select class="rp-input" onchange="switchPalette(this.value)" style="cursor:pointer;margin-bottom:12px;">
+      ${Object.keys(PALETTES).map(k=>`<option value="${k}" ${state.pal===k?'selected':''}>${k}</option>`).join('')}
+      <option value="Personalizzata" ${state.pal==='Personalizzata'?'selected':''}>✏ Personalizzata</option>
+    </select>
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;">
+      ${palNames.map(k=>`<div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+        <div style="position:relative;width:36px;height:36px;">
+          <div style="width:36px;height:36px;border-radius:8px;background:${p[k]};border:2px solid #e2e8f0;cursor:pointer;" onclick="this.nextElementSibling.click()"></div>
+          <input type="color" value="${p[k]}" style="position:absolute;top:0;left:0;width:36px;height:36px;opacity:0;cursor:pointer;"
+            onchange="setCustomColor('${k}',this.value)"/>
+        </div>
+        <span style="font-size:8px;color:#94a3b8;text-align:center;">${palLabels[k]}</span>
+        <span style="font-size:8px;color:#b0b8c8;font-family:monospace;">${p[k]}</span>
+      </div>`).join('')}
+    </div>
+    ${state.pal==='Personalizzata'?'<p style="font-size:10px;color:var(--ui-accent);margin-top:8px;">Clicca un colore per modificarlo</p>':'<p style="font-size:10px;color:#94a3b8;margin-top:8px;">Modifica un colore per creare una palette personalizzata</p>'}
+  </div><div class="rp-divider"></div>`;
+
+  // Footer / Consultant
+  h += `<div class="rp-section">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <label class="rp-label" style="margin:0;">Intestazione Consulente</label>
+      <button class="toggle ${state.showFooter?'on':'off'}" onclick="toggleFooter()"><div class="toggle-knob"></div></button>
+    </div>`;
+  if(state.showFooter) {
+    h += `<div class="rp-field"><div class="rp-mini-label">Nome e Cognome</div>
+      <input class="rp-input" value="${esc(state.consultantName)}" oninput="state.consultantName=this.value;render();" placeholder="es. Mario Rossi"/></div>
+      <div style="display:flex;align-items:center;gap:8px;background:#f1f5f9;border-radius:8px;padding:8px 12px;margin-bottom:8px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;flex-shrink:0;">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        <span style="font-size:11px;color:#64748b;">${todayIT()}</span>
+        <span style="font-size:10px;color:#94a3b8;margin-left:auto;">auto</span>
+      </div>`;
+    h += state.consultantName
+      ? '<p style="font-size:11px;color:#22c55e;">Visibile in basso a destra su ogni slide</p>'
+      : '<p style="font-size:11px;color:#f59e0b;">Inserisci un nome per attivare</p>';
+  }
+  h += '</div>';
+
+  document.getElementById('right-panel').innerHTML = h;
+}
+
+/* --- Field helpers --- */
+function esc(s) { return (s||'').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+function field(label,key,val) {
+  return `<div class="rp-field"><label class="rp-label">${label}</label>
+    <input class="rp-input" value="${esc(val)}" oninput="updateContent('${key}',this.value)"/></div>`;
+}
+
+function arraySection(arrKey,arr,fields,max) {
+  let h = `<label class="rp-label" style="margin-top:10px;">${arrKey==='cards'?'Card':arrKey==='items'?'Metriche':arrKey==='bars'?'Barre':arrKey==='rows'?'Righe':arrKey==='steps'?'Step':arrKey==='nodes'?'Nodi':arrKey}</label>`;
+  (arr||[]).forEach((item,idx)=>{
+    h += `<div class="rp-card"><div class="rp-card-head"><span class="rp-card-num">#${idx+1}</span>
+      ${(arr||[]).length>1?`<button class="rp-card-del" onclick="removeArrayItem('${arrKey}',${idx})">Rimuovi</button>`:''}
+    </div>`;
+    fields.forEach(fdef=>{
+      const isNum = fdef.includes(':number');
+      const fkey = fdef.replace(':number','');
+      if(fkey==='icon') {
+        h += `<div style="margin-bottom:6px;"><div class="rp-mini-label">Icona</div>
+          <div style="position:relative;">
+            <button class="icon-btn" onclick="toggleIconPicker('${arrKey}',${idx},this)">
+              ${iconPreviewSVG(item[fkey]||'star',16)}
+              <span>${item[fkey]||'star'}</span>
+            </button>
+          </div></div>`;
+      } else {
+        h += `<div style="margin-bottom:6px;"><div class="rp-mini-label">${fkey==='value'?'Valore':fkey==='label'?'Etichetta':fkey==='sub'?'Sotto-etichetta':fkey==='num'?'Numero':fkey==='phase'?'Fase':fkey.charAt(0).toUpperCase()+fkey.slice(1)}</div>
+          <input class="rp-small-input" type="${isNum?'number':'text'}" value="${esc(String(item[fkey]||''))}" oninput="updateArrayItem('${arrKey}',${idx},'${fkey}',${isNum?'Number(this.value)':'this.value'})"/></div>`;
+      }
+    });
+    h += '</div>';
+  });
+  if((arr||[]).length < max) {
+    h += `<button class="rp-add-btn" onclick="addArrayItem('${arrKey}')">+ Aggiungi</button>`;
+  }
+  return h;
+}
+
+function pointsSection(pts) {
+  let h = '<label class="rp-label" style="margin-top:10px;">Punti elenco</label>';
+  (pts||[]).forEach((pt,i)=>{
+    h += `<div style="display:flex;gap:6px;margin-bottom:6px;">
+      <input class="rp-small-input" value="${esc(pt)}" oninput="updatePoint(${i},this.value)" style="flex:1;"/>
+      ${(pts||[]).length>1?`<button class="rp-card-del" onclick="removePoint(${i})">✕</button>`:''}
+    </div>`;
+  });
+  if((pts||[]).length<4) h += '<button class="rp-add-btn" onclick="addPoint()" style="margin-bottom:10px;">+ Aggiungi punto</button>';
+  return h;
+}
+
+/* ═══════════════════════════════════════
+   STATE MUTATIONS
+   ═══════════════════════════════════════ */
+function setCur(i) { state.cur=i; render(); }
+function updateContent(key,val) { curSlide().content[key]=val; render(); }
+function changeSlideType(type) { const s=curSlide(); s.type=type; s.content=defaultContent(type); render(); }
+function toggleFooter() { state.showFooter=!state.showFooter; render(); }
+function switchPalette(name) {
+  state.pal=name;
+  if(name!=='Personalizzata') { state.customPal={...PALETTES[name]}; }
+  render();
+  // Update top bar select
+  document.getElementById('sel-palette').value=name;
+}
+function setCustomColor(key,val) {
+  // Copy current palette to custom if not already custom
+  if(state.pal!=='Personalizzata') { state.customPal={...P()}; state.pal='Personalizzata'; }
+  state.customPal[key]=val;
+  render();
+  document.getElementById('sel-palette').value='Personalizzata';
+}
+
+function moveSlide(i,dir) { const ni=i+dir; if(ni<0||ni>=state.slides.length)return; const a=state.slides;[a[i],a[ni]]=[a[ni],a[i]]; state.cur=ni; render(); }
+function dupSlide(i) { const s=state.slides[i]; const ns={id:uid(),type:s.type,content:JSON.parse(JSON.stringify(s.content))}; state.slides.splice(i+1,0,ns); state.cur=i+1; render(); }
+function removeSlide(i) { if(state.slides.length<=1)return; state.slides.splice(i,1); state.cur=Math.min(state.cur,state.slides.length-1); render(); }
+function addSlide(type) { state.slides.push({id:uid(),type,content:defaultContent(type)}); state.cur=state.slides.length-1; render(); document.getElementById('add-menu').classList.remove('open'); }
+
+function updateArrayItem(arrKey,idx,fkey,val) { curSlide().content[arrKey][idx][fkey]=val; render(); }
+function removeArrayItem(arrKey,idx) { curSlide().content[arrKey].splice(idx,1); render(); }
+function addArrayItem(arrKey) {
+  const c=curSlide().content; const arr=c[arrKey];
+  const tpl = arr.length>0 ? Object.fromEntries(Object.keys(arr[0]).map(k=>[k, k==='icon'?'star':k==='value'&&typeof arr[0].value==='number'?50:''])) : {};
+  arr.push(tpl); render();
+}
+function updatePoint(i,val) { curSlide().content.points[i]=val; render(); }
+function removePoint(i) { curSlide().content.points.splice(i,1); render(); }
+function addPoint() { curSlide().content.points.push(''); render(); }
+
+/* --- Overlay mutations (imported slides) --- */
+function addOverlay() {
+  const c=curSlide().content;
+  if(!c.overlays) c.overlays=[];
+  c.overlays.push({ text:'Testo annotazione', position:'bottom-right', textColor:'#ffffff', bgColor:'rgba(0,0,0,0.6)', fontSize:16, bold:false, italic:false });
+  render();
+}
+function removeOverlay(idx) { curSlide().content.overlays.splice(idx,1); render(); }
+function updateOverlay(idx,key,val) { curSlide().content.overlays[idx][key]=val; render(); }
+
+/* ═══════════════════════════════════════
+   PDF IMPORT
+   ═══════════════════════════════════════ */
+async function handlePDFImport(input) {
+  const file = input.files[0];
+  if(!file) return;
+  input.value=''; // reset for re-import
+
+  // Show loading state
+  const btn = document.querySelector('.tb-controls button');
+  const origText = btn.textContent;
+
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const totalPages = pdf.numPages;
+
+    // Ask user: replace all or append
+    const mode = state.slides.length > 0 && state.slides[0].type !== 'imported'
+      ? confirm(`Il PDF ha ${totalPages} pagine.\n\nOK = Sostituisci tutte le slide\nAnnulla = Aggiungi in coda`)
+        ? 'replace' : 'append'
+      : 'replace';
+
+    const newSlides = [];
+    for(let i=1; i<=totalPages; i++) {
+      const page = await pdf.getPage(i);
+      // Render at 2x for quality, targeting 960x680
+      const targetW = 960;
+      const targetH = 680;
+      const vp = page.getViewport({ scale: 1 });
+      const scale = Math.min((targetW*2)/vp.width, (targetH*2)/vp.height);
+      const viewport = page.getViewport({ scale });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+      // White background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      const imgData = canvas.toDataURL('image/jpeg', 0.92);
+
+      newSlides.push({
+        id: uid(),
+        type: 'imported',
+        content: { imgData, pageNum: i, overlays: [] }
+      });
+    }
+
+    if(mode === 'replace') {
+      state.slides = newSlides;
+    } else {
+      state.slides.push(...newSlides);
+    }
+    state.cur = mode === 'replace' ? 0 : state.slides.length - newSlides.length;
+    render();
+
+  } catch(err) {
+    alert('Errore nell\'importazione del PDF:\n' + err.message);
+    console.error(err);
+  }
+}
+
+/* ═══════════════════════════════════════
+   TEXT GENERATION MODAL
+   ═══════════════════════════════════════ */
+function openTextModal() { document.getElementById('text-modal').style.display='block'; }
+function closeTextModal() { document.getElementById('text-modal').style.display='none'; }
+
+function generateFromText() {
+  const raw = document.getElementById('bulk-text').value.trim();
+  if(!raw) { alert('Inserisci del testo per generare le slide.'); return; }
+  const desiredCount = Math.max(3, parseInt(document.getElementById('bulk-count').value)||5);
+  const heroLight = document.getElementById('bulk-hero-style').value === 'light';
+
+  // ── Parse text into blocks (split by double newlines) ──
+  const blocks = raw.split(/\n\s*\n/).map(b=>b.trim()).filter(b=>b);
+  if(blocks.length < 2) { alert('Inserisci almeno 2 sezioni separate da una riga vuota\n(prima = copertina, ultima = chiusura).'); return; }
+
+  // ── Extract hero (first block) and closing (last block) ──
+  const heroLines = blocks[0].split('\n').map(l=>l.trim()).filter(l=>l);
+  const heroTitle = heroLines[0] || 'Presentazione';
+  const heroSubtitle = heroLines.slice(1).join(' ') || '';
+  const heroChips = '';
+
+  const closingLines = blocks[blocks.length-1].split('\n').map(l=>l.trim()).filter(l=>l);
+  const closingMsg = closingLines[0] || 'Grazie';
+  const closingTag = closingLines.slice(1).join(' ') || '';
+
+  // ── Content blocks (everything in between) ──
+  const contentBlocks = blocks.slice(1, blocks.length-1);
+
+  // ── Determine how many content slides we need ──
+  const contentSlots = Math.max(desiredCount - 2, 1); // minus hero & closing
+  // Group blocks into slots
+  const groups = distributeBlocks(contentBlocks, contentSlots);
+
+  // ── Build slides ──
+  const slides = [];
+
+  // Hero
+  slides.push({
+    id: uid(), type: 'hero',
+    content: { title: heroTitle, subtitle: heroSubtitle, chips: heroChips, lightHero: heroLight }
+  });
+
+  // Content slides
+  const typeRotation = ['list-icons','three-columns','two-panel','process','stats','bar-chart','timeline'];
+  let typeIdx = 0;
+
+  groups.forEach((group, gi) => {
+    // Analyze the group to pick the best slide type
+    const allLines = group.flatMap(b => b.split('\n').map(l=>l.trim()).filter(l=>l));
+    const title = allLines[0] || 'Sezione '+(gi+1);
+    const bodyLines = allLines.slice(1);
+    const bullets = bodyLines.filter(l => /^[-•–·]/.test(l)).map(l => l.replace(/^[-•–·]\s*/, ''));
+    const nonBullets = bodyLines.filter(l => !/^[-•–·]/.test(l));
+    const hasNumbers = bodyLines.some(l => /\d+[%€$MmKk]/.test(l));
+    const hasSteps = bodyLines.some(l => /^\d+[\.\)]\s/.test(l));
+    const numberedSteps = bodyLines.filter(l => /^\d+[\.\)]\s/.test(l)).map(l => l.replace(/^\d+[\.\)]\s*/, ''));
+
+    let slide;
+
+    if(hasSteps && numberedSteps.length >= 2) {
+      // Process type
+      const steps = numberedSteps.slice(0,4).map((s,i) => ({num:String(i+1).padStart(2,'0'), title:truncW(s,4), text:s}));
+      slide = { id:uid(), type:'process', content:{ title:truncW(title,6), subtitle:'', steps } };
+    } else if(hasNumbers && bullets.length >= 2) {
+      // Stats
+      const items = bullets.slice(0,3).map(b => {
+        const numMatch = b.match(/(\d[\d.,]*[%€$MmKk]?)/);
+        return { value: numMatch?numMatch[1]:'—', label: b.replace(numMatch?numMatch[0]:'','').trim()||b, sub:'' };
+      });
+      slide = { id:uid(), type:'stats', content:{ title:truncW(title,6), subtitle:'', items } };
+    } else if(bullets.length >= 4) {
+      // List-icons (4 rows)
+      const iconPool = ['target','chart','gear','success','shield','growth','globe','finance','idea','time'];
+      const rows = bullets.slice(0,4).map((b,i) => {
+        const parts = b.split(/[:\-–]/).map(s=>s.trim()).filter(s=>s);
+        return { icon:iconPool[i%iconPool.length], title:truncW(parts[0]||b,4), text:parts.slice(1).join(' ')||b };
+      });
+      slide = { id:uid(), type:'list-icons', content:{ title:truncW(title,6), rows } };
+    } else if(bullets.length === 3) {
+      // Three columns
+      const iconPool = ['finance','growth','shield','target','chart','gear'];
+      const cards = bullets.map((b,i) => {
+        const parts = b.split(/[:\-–]/).map(s=>s.trim()).filter(s=>s);
+        return { icon:iconPool[i%iconPool.length], title:truncW(parts[0]||b,3), text:parts.slice(1).join(' ')||b };
+      });
+      slide = { id:uid(), type:'three-columns', content:{ title:truncW(title,6), subtitle:'', cards } };
+    } else if(bullets.length >= 1 && nonBullets.length >= 1) {
+      // Two-panel
+      const iconPool = ['chart','growth','shield'];
+      const points = bullets.slice(0,3);
+      const cards = nonBullets.slice(0,3).map((t,i) => {
+        const parts = t.split(/[:\-–]/).map(s=>s.trim()).filter(s=>s);
+        return { icon:iconPool[i%3], title:truncW(parts[0]||t,4), text:parts.slice(1).join(' ')||t };
+      });
+      if(cards.length===0) cards.push({icon:'chart',title:'Dettaglio',text:nonBullets[0]||''});
+      slide = { id:uid(), type:'two-panel', content:{ title:truncW(title,6), points, cards } };
+    } else if(bullets.length === 2) {
+      // Two-panel with 2 bullets
+      const cards = bullets.map((b,i) => ({icon:['chart','growth'][i],title:truncW(b,4),text:b}));
+      cards.push({icon:'shield',title:'Dettaglio',text:nonBullets[0]||''});
+      slide = { id:uid(), type:'two-panel', content:{ title:truncW(title,6), points:bullets.slice(0,3), cards:cards.slice(0,3) } };
+    } else {
+      // Fallback: list-icons with whatever we have
+      const lines = bodyLines.length > 0 ? bodyLines : [title];
+      const iconPool = ['target','chart','gear','success'];
+      const rows = lines.slice(0,4).map((l,i) => {
+        const parts = l.split(/[:\-–]/).map(s=>s.trim()).filter(s=>s);
+        return { icon:iconPool[i%4], title:truncW(parts[0]||l,4), text:parts.slice(1).join(' ')||l };
+      });
+      slide = { id:uid(), type:'list-icons', content:{ title:truncW(title,6), rows } };
+    }
+
+    // Avoid same type twice in a row
+    if(slides.length > 0 && slides[slides.length-1].type === slide.type) {
+      const alt = typeRotation.find(t => t !== slide.type && t !== slides[slides.length-1].type);
+      if(alt) slide = convertSlideType(slide, alt);
+    }
+
+    slides.push(slide);
+  });
+
+  // Closing
+  slides.push({
+    id: uid(), type: 'closing',
+    content: { message: closingMsg, tagline: closingTag, author: state.consultantName || '' }
+  });
+
+  state.slides = slides;
+  state.cur = 0;
+  closeTextModal();
+  render();
+}
+
+/* ── Helper: distribute N blocks into M slots ── */
+function distributeBlocks(blocks, slots) {
+  if(blocks.length === 0) return [['']];
+  if(blocks.length <= slots) return blocks.map(b => [b]);
+  // More blocks than slots: merge adjacent blocks
+  const groups = [];
+  const perSlot = Math.ceil(blocks.length / slots);
+  for(let i=0; i<blocks.length; i+=perSlot) {
+    groups.push(blocks.slice(i, i+perSlot));
+  }
+  return groups;
+}
+
+/* ── Helper: pass text as-is, CSS handles overflow ── */
+function truncW(s, n) { return s || ''; }
+
+/* ── Helper: convert slide content to a different type ── */
+function convertSlideType(slide, newType) {
+  const c = slide.content;
+  const title = c.title || '';
+  const items = c.rows || c.cards || c.steps || c.items || [];
+
+  switch(newType) {
+    case 'three-columns': {
+      const cards = items.slice(0,3).map(it => ({icon:it.icon||'star',title:it.title||'',text:it.text||it.label||''}));
+      while(cards.length<3) cards.push({icon:'star',title:'',text:''});
+      return {...slide, type:newType, content:{title,subtitle:'',cards}};
+    }
+    case 'list-icons': {
+      const rows = items.slice(0,4).map(it => ({icon:it.icon||'star',title:it.title||'',text:it.text||it.label||''}));
+      return {...slide, type:newType, content:{title,rows}};
+    }
+    case 'two-panel': {
+      const points = items.slice(0,3).map(it => it.title||it.text||'');
+      const cards = items.slice(0,3).map(it => ({icon:it.icon||'star',title:it.title||'',text:it.text||''}));
+      return {...slide, type:newType, content:{title,points,cards}};
+    }
+    case 'process': {
+      const steps = items.slice(0,4).map((it,i) => ({num:String(i+1).padStart(2,'0'),title:it.title||'',text:it.text||''}));
+      return {...slide, type:newType, content:{title,subtitle:'',steps}};
+    }
+    case 'stats': {
+      const sitems = items.slice(0,3).map(it => ({value:'—',label:it.title||'',sub:it.text||''}));
+      return {...slide, type:newType, content:{title,subtitle:'',items:sitems}};
+    }
+    default: return slide;
+  }
+}
+
+/* ═══════════════════════════════════════
+   ICON PICKER
+   ═══════════════════════════════════════ */
+function toggleIconPicker(arrKey,idx,btn) {
+  // Close any existing
+  const existing = document.querySelector('.icon-grid');
+  if(existing) { existing.remove(); return; }
+  const grid = document.createElement('div');
+  grid.className = 'icon-grid';
+  grid.style.cssText = 'position:fixed; z-index:999;';
+  const rect = btn.getBoundingClientRect();
+  grid.style.top = (rect.bottom+4)+'px';
+  grid.style.left = Math.min(rect.left, window.innerWidth-230)+'px';
+  const curIcon = curSlide().content[arrKey][idx].icon||'star';
+  grid.innerHTML = ICON_NAMES.map(name=>`<button class="icon-cell ${name===curIcon?'sel':''}" onclick="pickIcon('${arrKey}',${idx},'${name}')">
+    ${iconPreviewSVG(name,20)}
+    <span class="icon-cell-name">${name}</span>
+  </button>`).join('');
+  document.body.appendChild(grid);
+  setTimeout(()=>document.addEventListener('click',closeIconPicker,{once:true}),10);
+}
+function pickIcon(arrKey,idx,name) { curSlide().content[arrKey][idx].icon=name; const g=document.querySelector('.icon-grid'); if(g)g.remove(); render(); }
+function closeIconPicker(e) { const g=document.querySelector('.icon-grid'); if(g&&!g.contains(e.target))g.remove(); }
+
+/* ═══════════════════════════════════════
+   ADD MENU
+   ═══════════════════════════════════════ */
+function toggleAddMenu() { document.getElementById('add-menu').classList.toggle('open'); }
+
+/* ═══════════════════════════════════════
+   EXPORT PDF
+   ═══════════════════════════════════════ */
+async function exportPDF() {
+  const btn=document.getElementById('btn-pdf');
+  btn.textContent='⏳ Esportando...'; btn.disabled=true;
+  try {
+    const container=document.getElementById('pdf-render');
+    const p=P(); const ft=footerCfg();
+    container.innerHTML=state.slides.map(s=>renderSlide(s,p,state.font,ft)).join('');
+    await new Promise(r=>setTimeout(r,400));
+    const {jsPDF}=window.jspdf;
+    const pdf=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+    const divs=container.querySelectorAll(':scope > div');
+    for(let i=0;i<divs.length;i++){
+      const canvas=await html2canvas(divs[i],{scale:2,useCORS:true,allowTaint:true,width:960,height:680,logging:false});
+      if(i>0)pdf.addPage();
+      pdf.setFillColor(255,255,255);pdf.rect(0,0,297,210,'F');
+      pdf.addImage(canvas.toDataURL('image/jpeg',0.95),'JPEG',0,0,297,210);
+    }
+    pdf.save('presentazione.pdf');
+    container.innerHTML='';
+  } finally { btn.textContent='⬇ PDF'; btn.disabled=false; }
+}
+
+/* ═══════════════════════════════════════
+   INIT
+   ═══════════════════════════════════════ */
+function init() {
+  // Populate selects
+  const selPal=document.getElementById('sel-palette');
+  selPal.innerHTML=Object.keys(PALETTES).map(k=>`<option value="${k}">${k}</option>`).join('')+'<option value="Personalizzata">✏ Personalizzata</option>';
+  selPal.value=state.pal;
+  selPal.onchange=function(){ switchPalette(this.value); };
+
+  const selFont=document.getElementById('sel-font');
+  selFont.innerHTML=FONTS.map(f=>`<option value="${f}">${f}</option>`).join('');
+  selFont.value=state.font;
+  selFont.onchange=function(){ state.font=this.value; render(); };
+
+  // Add menu
+  document.getElementById('add-menu').innerHTML=SLIDE_TYPES.map(t=>`<button class="add-opt" onclick="addSlide('${t.id}')">${t.label}</button>`).join('');
+
+  // Close add menu on outside click
+  document.addEventListener('click',e=>{ if(!document.getElementById('add-area').contains(e.target)) document.getElementById('add-menu').classList.remove('open'); });
+
+  // Preview scale
+  function scalePreview() {
+    const wrap=document.getElementById('preview-wrap');
+    const center=document.getElementById('center');
+    const cw=center.clientWidth-48, ch=center.clientHeight-48;
+    const s=Math.min(cw/960, ch/680, 1);
+    wrap.style.transform=`scale(${s})`;
+    wrap.style.transformOrigin='center center';
+  }
+  window.addEventListener('resize',scalePreview);
+  setTimeout(scalePreview,50);
+
+  render();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
